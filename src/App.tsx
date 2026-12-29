@@ -393,14 +393,16 @@ function CheckoutScreen({ cart, urlPromo, onBack }: { cart: Cart; urlPromo: stri
             </div>
           ) : (
             <>
-              <div className="co-row">
-                <span className="co-title">Маєте промо-код?</span>
-                {!promoOpen && !available && (
-                  <button className="co-btn" onClick={() => setPromoOpen(true)}>
-                    <span className="xxx">[xxx]</span> Використати
-                  </button>
-                )}
-              </div>
+              {!(available && !promoOpen) && (
+                <div className="co-row">
+                  <span className="co-title">Маєте промо-код?</span>
+                  {!promoOpen && (
+                    <button className="co-btn" onClick={() => setPromoOpen(true)}>
+                      <span className="xxx">[xxx]</span> Використати
+                    </button>
+                  )}
+                </div>
+              )}
 
               {available && !promoOpen && (
                 <div className="promo-available">
@@ -412,7 +414,7 @@ function CheckoutScreen({ cart, urlPromo, onBack }: { cart: Cart; urlPromo: stri
                     </span>
                   </div>
                   <button className="co-btn primary-btn" onClick={() => apply(available)}>
-                    <span className="xxx">[xxx]</span> Використати
+                    Використати
                   </button>
                 </div>
               )}

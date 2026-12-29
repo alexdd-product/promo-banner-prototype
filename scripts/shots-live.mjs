@@ -38,38 +38,50 @@ await shot('04-promo-and-cart')
 const [a, b] = await Promise.all([page.locator('.promo-bar').boundingBox(), page.locator('.cart-bar').boundingBox()])
 if (a.y + a.height > b.y) throw new Error('bars overlap')
 
-// 5. Реклама конкретної страви
-await page.goto(`${BASE}?promo=SUMMER20&dish=jungle`)
-await shot('05-dish-link')
-
-// 6. Чекаут: вставка коду і знижка
+// 5. Чекаут з кодом із посилання: блок промо-коду підсвічено
+const addJungle = () => page.locator('.dish', { hasText: 'Jungle Set' }).locator('.add-btn').click()
 await page.goto(`${BASE}?promo=SUMMER20`)
-await page.click('.promo-copy')
-await page.locator('.add-btn').first().click()
-await page.locator('.add-btn').first().click()
+await addJungle()
 await page.click('.cart-bar')
+if (!(await page.locator('.promo-block.has-code').count())) throw new Error('available code not highlighted')
+await shot('05-checkout-available')
+
+// 6. «Використати» — знижка в «До оплати»: 395 + 39.50 чайові + 419 + 5 − 79 = 779.50
+await page.click('.promo-available .co-btn')
+const total = await page.locator('.co-total-value').innerText()
+if (!total.includes('779.50')) throw new Error(`total: ${total}`)
+await shot('06-checkout-applied')
+
+// 7. Інший шлях: прибрати й вставити скопійований код у поле
+await page.click('.promo-block .co-x')
+await page.click('.other-code')
 await page.focus('.promo-form input')
 await page.keyboard.press('Meta+V')
 await page.waitForTimeout(150)
 if ((await page.inputValue('.promo-form input')) !== 'SUMMER20') {
   await page.fill('.promo-form input', clip) // запасний шлях, якщо Cmd+V у headless не спрацював
 }
-await shot('06-checkout-pasted')
+await shot('07-checkout-pasted')
 await page.click('.promo-form button[type=submit]')
-await shot('07-checkout-applied')
+if (!(await page.locator('.co-total-value').innerText()).includes('779.50')) throw new Error('paste apply failed')
 
-// 8. Помилковий код
-await page.click('.promo-applied .link')
+// 8. Без коду: звичайний блок, помилковий код
+await page.goto(BASE)
+await addJungle()
+await page.click('.cart-bar')
+if (await page.locator('.promo-block.has-code').count()) throw new Error('highlight without ?promo')
+await shot('08-checkout-no-code')
+await page.click('.promo-block .co-btn')
 await page.fill('.promo-form input', 'WRONG1')
 await page.click('.promo-form button[type=submit]')
-await shot('08-checkout-error')
+await shot('09-checkout-error')
 
-// 9. Закрили плашку — не повертається після перезавантаження
+// 10. Закрили плашку — не повертається після перезавантаження
 await page.goto(`${BASE}?promo=SUMMER20`)
 await page.click('.promo-close')
 await page.reload()
 if (await page.locator('.promo-bar').count()) throw new Error('promo bar came back after close')
-await shot('09-closed')
+await shot('10-closed')
 
 await page.setViewportSize({ width: 1100, height: 900 })
 await page.evaluate(() => sessionStorage.clear())

@@ -393,7 +393,7 @@ function CheckoutScreen({ cart, urlPromo, onBack }: { cart: Cart; urlPromo: stri
             </div>
           ) : (
             <>
-              {!(available && !promoOpen) && (
+              {!available && (
                 <div className="co-row">
                   <span className="co-title">Маєте промо-код?</span>
                   {!promoOpen && (

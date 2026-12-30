@@ -10,89 +10,82 @@ export type Dish = {
   category: string
 }
 
-export const categories = ['Китайська кухня', 'Jungle Bar', 'Салати', 'Закуски', 'Напої']
+export const categories = ['Chinese Cuisine', 'Jungle Bar', 'Salads', 'Starters', 'Drinks']
 
 export const dishes: Dish[] = [
   {
     id: 'mala',
-    name: 'Мала Сян Го',
+    name: 'Mala Xiang Guo',
     price: 520,
-    description: 'Дуже ніжна телятина з деревними грибами, фучжу, стручковою квасолею та перцем чилі',
-    weight: '330г',
+    description: 'Very tender veal with wood ear mushrooms, fuzhu, green beans and chili pepper',
+    weight: '330g',
     extra: '5, 6, 11',
     emoji: '🥘',
     plate: '#e8e2da',
-    category: 'Китайська кухня',
+    category: 'Chinese Cuisine',
   },
   {
     id: 'dumplings',
-    name: 'Пельмені з креветкою',
+    name: 'Shrimp Dumplings',
     price: 360,
-    description: 'Хакао з тигровою креветкою, бамбуком та соусом чилі-олія',
-    weight: '6 шт',
+    description: 'Har gow with tiger prawn, bamboo shoots and chili oil sauce',
+    weight: '6 pcs',
     extra: '2, 4',
     emoji: '🥟',
     plate: '#efe9e1',
-    category: 'Китайська кухня',
+    category: 'Chinese Cuisine',
   },
   {
     id: 'jungle',
     name: 'Jungle Set',
     price: 395,
-    description: 'Цвіркуни фрі, личинки зофобас та хрусткий мадагаскарський тарган у спеціях',
-    weight: '10/30г',
-    extra: '113 ккал',
+    description: 'Fried crickets, zophobas larvae and crispy Madagascar cockroach in spices',
+    weight: '10/30g',
+    extra: '113 kcal',
     emoji: '🦗',
     plate: '#dedad5',
     category: 'Jungle Bar',
   },
   {
     id: 'salad',
-    name: 'Салат з качкою',
+    name: 'Duck Salad',
     price: 410,
-    description: 'Качина грудка, мікс салатів, манго, кеш’ю та кисло-солодкий соус',
-    weight: '250г',
+    description: 'Duck breast, mixed greens, mango, cashews and sweet and sour sauce',
+    weight: '250g',
     extra: '8, 9',
     emoji: '🥗',
     plate: '#e6ecdf',
-    category: 'Салати',
+    category: 'Salads',
   },
   {
     id: 'rolls',
-    name: 'Спрінг-роли',
+    name: 'Spring Rolls',
     price: 240,
-    description: 'Хрусткі роли з овочами та свинячим фаршем, подаються з соусом солодкий чилі',
-    weight: '4 шт',
+    description: 'Crispy rolls with vegetables and minced pork, served with sweet chili sauce',
+    weight: '4 pcs',
     extra: '1, 3',
     emoji: '🌯',
     plate: '#efe5d6',
-    category: 'Закуски',
+    category: 'Starters',
   },
   {
     id: 'tea',
-    name: 'Чай улун',
+    name: 'Oolong Tea',
     price: 140,
-    description: 'Тайванський молочний улун, чайник 0,5 л',
-    weight: '500 мл',
+    description: 'Taiwanese milk oolong, 0.5 l teapot',
+    weight: '500 ml',
     emoji: '🍵',
     plate: '#e4ece3',
-    category: 'Напої',
+    category: 'Drinks',
   },
 ]
 
-/** Промокоди, які «знає бекенд» у прототипі. Код з URL теж приймається (знижка 15%). */
+/** Promo codes the prototype "backend" knows. A code from the link is accepted too (15% off). */
 export const knownPromos: Record<string, number> = {
   SUMMER20: 20,
   WELCOME10: 10,
 }
 
-export const formatPrice = (value: number) =>
-  `${Math.round(value).toLocaleString('uk-UA')} ₴`
+export const formatPrice = (value: number) => `${Math.round(value).toLocaleString('en-US')} ₴`
 
-export const pluralItems = (n: number) => {
-  const mod10 = n % 10
-  const mod100 = n % 100
-  if (mod10 === 1 && mod100 !== 11) return `${n} позиція`
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} позиції`
-  return `${n} позицій`
-}
+export const pluralItems = (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`

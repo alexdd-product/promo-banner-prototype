@@ -39,6 +39,18 @@ export const CopyIcon = () => (
 export const CheckIcon = () => (
   <svg {...base} width={20} height={20} strokeWidth={2.6}><path d="m5 12 5 5 9-10" /></svg>
 )
+export const ClockIcon = () => (
+  <svg {...base} width={18} height={18}>
+    <path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" />
+    <path d="M3 4v4h4M12 8v4l3 2" />
+  </svg>
+)
+export const CalendarIcon = () => (
+  <svg {...base} width={18} height={18}>
+    <rect x="4" y="5" width="16" height="15" rx="2" />
+    <path d="M4 10h16M9 3v4M15 3v4M9.5 15l2 2 3.5-3.5" />
+  </svg>
+)
 export const UserIcon = () => (
   <svg {...base} width={26} height={26}>
     <circle cx="12" cy="12" r="10" />

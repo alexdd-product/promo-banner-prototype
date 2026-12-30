@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { categories, dishes, formatPrice, knownPromos, pluralItems, type Dish } from './data'
-import { BasketIcon, CheckIcon, ChevronIcon, CloseIcon, CopyIcon, MinusIcon, PlusIcon, TicketIcon, BackIcon, UserIcon, XCircleIcon } from './icons'
+import {
+  BasketIcon, CheckIcon, ChevronIcon, CloseIcon, CopyIcon, MinusIcon, PlusIcon, TicketIcon, BackIcon, UserIcon,
+  XCircleIcon, ClockIcon, CalendarIcon,
+} from './icons'
 import './App.css'
 
 type Cart = Record<string, number>
 
-/** Код з рекламного посилання: ?promo=SUMMER20. Лише літери/цифри/-/_ до 20 символів. */
+/** Code from the ad link: ?promo=SUMMER20. Letters/digits/-/_ only, up to 20 chars. */
 function readPromoFromUrl(): string | null {
   const raw = new URLSearchParams(window.location.search).get('promo')
   if (!raw) return null
@@ -13,13 +16,17 @@ function readPromoFromUrl(): string | null {
   return /^[A-Z0-9_-]{3,20}$/.test(code) ? code : null
 }
 
-const dismissKey = (code: string) => `choice.promo.dismissed.${code}`
+/** Demo: ?closed=1 — the venue is closed now, the menu shows «Delivery is currently unavailable». */
+const readClosedFromUrl = () => new URLSearchParams(window.location.search).get('closed') === '1'
 
-/** Відсоток знижки коду: відомі коди або код із посилання (−15%). 0 — код не діє. */
+const dismissKey = (code: string) => `choice.promo.dismissed.${code}`
+const CLOSED_OK_KEY = 'choice.closed.ok'
+
+/** Discount percent of a code: known codes or the code from the link (15%). 0 — not valid. */
 const promoPercent = (code: string, urlPromo: string | null) =>
   knownPromos[code] ?? (code === urlPromo ? 15 : 0)
 
-/** Суми як на справжньому чекауті: 395 ₴, 858.50 ₴ */
+/** Amounts as on the real checkout: 395 ₴, 858.50 ₴ */
 const money = (value: number) => {
   const rounded = Math.round(value * 100) / 100
   return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(2)} ₴`
@@ -44,6 +51,7 @@ async function copyText(text: string) {
 
 export default function App() {
   const promo = useMemo(readPromoFromUrl, [])
+  const closed = useMemo(readClosedFromUrl, [])
   const [view, setView] = useState<'menu' | 'checkout'>(
     window.location.hash === '#checkout' ? 'checkout' : 'menu',
   )
@@ -51,6 +59,7 @@ export default function App() {
   const [promoDismissed, setPromoDismissed] = useState(
     () => !!promo && sessionStorage.getItem(dismissKey(promo)) === '1',
   )
+  const [closedOk, setClosedOk] = useState(() => sessionStorage.getItem(CLOSED_OK_KEY) === '1')
 
   useEffect(() => {
     const onHash = () => setView(window.location.hash === '#checkout' ? 'checkout' : 'menu')
@@ -76,9 +85,18 @@ export default function App() {
     setPromoDismissed(true)
   }
 
+  const confirmClosed = () => {
+    sessionStorage.setItem(CLOSED_OK_KEY, '1')
+    setClosedOk(true)
+  }
+
+  // Above the cart only one notice at a time: «Delivery unavailable» first, the promo code after «Ok»
+  const showClosed = closed && !closedOk
+  const showPromo = !!promo && !promoDismissed && !showClosed
+
   return (
     <div className="stage">
-      <DemoPanel promo={promo} />
+      <DemoPanel promo={promo} closed={closed} />
       <div className="phone">
         <div className="phone-screen">
           <div className="addressbar">🔒 chinazolotiy.pryvit.delivery</div>
@@ -86,8 +104,10 @@ export default function App() {
             <MenuScreen
               cart={cart}
               onChange={change}
-              promo={promo && !promoDismissed ? promo : null}
+              promo={showPromo ? promo : null}
               onDismissPromo={dismissPromo}
+              showClosed={showClosed}
+              onClosedOk={confirmClosed}
               onCheckout={() => go('checkout')}
             />
           ) : (
@@ -99,60 +119,75 @@ export default function App() {
   )
 }
 
-/* ---------------- Демо-панель (поза телефоном) ---------------- */
+/* ---------------- Demo panel (outside the phone) ---------------- */
 
-function DemoPanel({ promo }: { promo: string | null }) {
+function DemoPanel({ promo, closed }: { promo: string | null; closed: boolean }) {
   const [custom, setCustom] = useState('')
-  const open = (query: string) => {
+  const open = (code: string | null, isClosed: boolean) => {
     Object.keys(sessionStorage)
-      .filter((k) => k.startsWith('choice.promo.dismissed.'))
+      .filter((k) => k.startsWith('choice.'))
       .forEach((k) => sessionStorage.removeItem(k))
-    window.location.href = `${window.location.pathname}${query}`
+    const params = new URLSearchParams()
+    if (code) params.set('promo', code)
+    if (isClosed) params.set('closed', '1')
+    const query = params.toString()
+    window.location.href = `${window.location.pathname}${query ? `?${query}` : ''}`
   }
   return (
     <aside className="demo">
-      <div className="demo-title">Демо: рекламне посилання</div>
+      <div className="demo-title">Demo: ad link</div>
       <p className="demo-text">
-        Ресторан додає до посилання хвостик <code>?promo=КОД</code>. Меню показує плашку з кодом, а чекаут
-        підсвічує, що код доступний.
+        The venue adds <code>?promo=CODE</code> to its ad link. The menu shows a notice with the code, and the
+        checkout highlights that the code is available.
       </p>
       <div className="demo-current">
-        Зараз: {promo ? <b>з кодом {promo}</b> : <b>без промокоду</b>}
+        Now: {promo ? <b>promo code {promo}</b> : <b>no promo code</b>}
+        {closed && <b> · delivery unavailable</b>}
       </div>
-      <button className="demo-link" onClick={() => open('?promo=SUMMER20')}>
-        З промокодом <code>?promo=SUMMER20</code>
+      <button className="demo-link" onClick={() => open('SUMMER20', closed)}>
+        With promo code <code>?promo=SUMMER20</code>
       </button>
-      <button className="demo-link" onClick={() => open('')}>
-        Без промокоду
+      <button className="demo-link" onClick={() => open(null, closed)}>
+        Without promo code
       </button>
       <form
         className="demo-custom"
         onSubmit={(e) => {
           e.preventDefault()
-          if (custom.trim()) open(`?promo=${encodeURIComponent(custom.trim())}`)
+          if (custom.trim()) open(custom.trim(), closed)
         }}
       >
-        <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Свій код, напр. FRIDAY15" />
-        <button type="submit">Відкрити</button>
+        <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Your code, e.g. FRIDAY15" />
+        <button type="submit">Open</button>
       </form>
+      <label className="demo-toggle">
+        <input type="checkbox" checked={closed} onChange={(e) => open(promo, e.target.checked)} />
+        <span className="demo-switch" />
+        <span>
+          <b>Delivery unavailable</b>
+          <small>Shown first; the promo code appears after «Ok»</small>
+        </span>
+      </label>
       <p className="demo-hint">
-        Діючі коди на чекауті: SUMMER20 (−20%), WELCOME10 (−10%), а також будь-який код із посилання (−15%).
-        Знижка рахується від вартості страв.
+        Valid codes at checkout: SUMMER20 (−20%), WELCOME10 (−10%), and any code from the link (−15%). The discount
+        applies to the dishes.
       </p>
     </aside>
   )
 }
 
-/* ---------------- Меню ---------------- */
+/* ---------------- Menu ---------------- */
 
 function MenuScreen(props: {
   cart: Cart
   onChange: (id: string, delta: number) => void
   promo: string | null
   onDismissPromo: () => void
+  showClosed: boolean
+  onClosedOk: () => void
   onCheckout: () => void
 }) {
-  const { cart, onChange, promo, onDismissPromo, onCheckout } = props
+  const { cart, onChange, promo, onDismissPromo, showClosed, onClosedOk, onCheckout } = props
   const count = Object.values(cart).reduce((a, b) => a + b, 0)
   const total = dishes.reduce((sum, d) => sum + (cart[d.id] ?? 0) * d.price, 0)
 
@@ -160,9 +195,9 @@ function MenuScreen(props: {
     <>
       <header className="menu-header">
         <div className="tabs">
-          <span className="tab">Меню Болтика</span>
-          <span className="tab active">Китайська Кухня</span>
-          <span className="tab">Напої</span>
+          <span className="tab">Boltyk Menu</span>
+          <span className="tab active">Chinese Cuisine</span>
+          <span className="tab">Drinks</span>
           <span className="more">•••</span>
         </div>
         <div className="chips">
@@ -184,19 +219,20 @@ function MenuScreen(props: {
               ))}
           </section>
         ))}
-        <div style={{ height: (promo ? 76 : 0) + (count ? 76 : 0) + 24 }} />
+        <div style={{ height: (promo ? 76 : 0) + (showClosed ? 110 : 0) + (count ? 76 : 0) + 24 }} />
       </div>
 
       <div className="bottom-stack">
-        {promo && <PromoBar code={promo} onClose={onDismissPromo} />}
+        {showClosed && <ClosedBar onOk={onClosedOk} />}
+        {promo && <PromoBar key={promo} code={promo} hideAfterCopy={count > 0} onClose={onDismissPromo} />}
         {count > 0 && (
           <button className="bar cart-bar" onClick={onCheckout}>
             <span className="bar-main">
               <BasketIcon />
-              <span>{pluralItems(count)} за {formatPrice(total)}</span>
+              <span>{pluralItems(count)} for {formatPrice(total)}</span>
             </span>
             <span className="bar-action">
-              Замовлення <ChevronIcon />
+              Order <ChevronIcon />
             </span>
           </button>
         )}
@@ -215,7 +251,7 @@ function DishCard({ dish, qty, onChange }: { dish: Dish; qty: number; onChange: 
         </h3>
         <div className="dish-price-row">
           <span className="dish-price">{formatPrice(dish.price)}</span>
-          <span className="bonus">Бонуси: +{+(dish.price * 0.05).toFixed(2)}</span>
+          <span className="bonus">Bonus: +{+(dish.price * 0.05).toFixed(2)}</span>
         </div>
         <p className="dish-desc">{dish.description}</p>
         <div className="dish-meta">
@@ -229,15 +265,15 @@ function DishCard({ dish, qty, onChange }: { dish: Dish; qty: number; onChange: 
         </div>
         {qty === 0 ? (
           <button className="add-btn" onClick={() => onChange(1)}>
-            <PlusIcon /> Додати
+            <PlusIcon /> Add
           </button>
         ) : (
           <div className="qty">
-            <button className="qty-btn" onClick={() => onChange(-1)} aria-label="Менше">
+            <button className="qty-btn" onClick={() => onChange(-1)} aria-label="Less">
               <MinusIcon />
             </button>
             <span>{qty}</span>
-            <button className="qty-btn" onClick={() => onChange(1)} aria-label="Більше">
+            <button className="qty-btn" onClick={() => onChange(1)} aria-label="More">
               <PlusIcon />
             </button>
           </div>
@@ -247,42 +283,75 @@ function DishCard({ dish, qty, onChange }: { dish: Dish; qty: number; onChange: 
   )
 }
 
-/* ---------------- Плашка промокоду ---------------- */
+/* ---------------- «Delivery is currently unavailable» ---------------- */
 
-function PromoBar({ code, onClose }: { code: string; onClose: () => void }) {
+function ClosedBar({ onOk }: { onOk: () => void }) {
+  return (
+    <div className="closed-bar" role="status">
+      <div className="closed-text">
+        <div className="closed-title">Delivery is currently unavailable</div>
+        <div className="closed-line">
+          <ClockIcon /> <span>We will start working <b>Today</b> at <b>09:00</b>.</span>
+        </div>
+        <div className="closed-line">
+          <CalendarIcon /> <span>But you can pre-order.</span>
+        </div>
+      </div>
+      <button className="closed-ok" onClick={onOk}>Ok</button>
+    </div>
+  )
+}
+
+/* ---------------- Promo code notice ---------------- */
+
+const COPIED_VISIBLE_MS = 1000
+const LEAVE_MS = 250
+
+function PromoBar({ code, hideAfterCopy, onClose }: { code: string; hideAfterCopy: boolean; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
-  const timer = useRef<number | undefined>(undefined)
+  const [leaving, setLeaving] = useState(false)
+  const timers = useRef<number[]>([])
 
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), [])
+
+  const later = (fn: () => void, ms: number) => {
+    timers.current.push(window.setTimeout(fn, ms))
+  }
+
+  const close = () => {
+    if (leaving) return
+    setLeaving(true)
+    later(onClose, LEAVE_MS)
+  }
 
   const copy = async () => {
-    if (await copyText(code)) {
-      setCopied(true)
-      window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(() => setCopied(false), 2500)
-    }
+    if (leaving || !(await copyText(code))) return
+    setCopied(true)
+    // With the cart bar below, the promo notice goes away once the code is copied
+    if (hideAfterCopy) later(close, COPIED_VISIBLE_MS)
+    else later(() => setCopied(false), 2500)
   }
 
   return (
-    <div className="bar promo-bar" role="status">
-      <button className="promo-close" onClick={onClose} aria-label="Закрити">
+    <div className={`bar promo-bar${leaving ? ' leaving' : ''}`} role="status">
+      <button className="promo-close" onClick={close} aria-label="Close">
         <CloseIcon />
       </button>
       <span className="bar-main promo-main">
         <TicketIcon />
         <span className="promo-text">
-          <span className="promo-label">Ваш промокод</span>
+          <span className="promo-label">Your promo code</span>
           <span className="promo-code">{code}</span>
         </span>
       </span>
       <button className={`bar-action promo-copy${copied ? ' copied' : ''}`} onClick={copy}>
         {copied ? (
           <>
-            <CheckIcon /> Скопійовано
+            <CheckIcon /> Copied
           </>
         ) : (
           <>
-            <CopyIcon /> Скопіювати
+            <CopyIcon /> Copy
           </>
         )}
       </button>
@@ -290,7 +359,7 @@ function PromoBar({ code, onClose }: { code: string; onClose: () => void }) {
   )
 }
 
-/* ---------------- Чекаут (як справжній «Підтвердити замовлення») ---------------- */
+/* ---------------- Checkout (as the real «Confirm order») ---------------- */
 
 const DELIVERY = 419
 const SERVICE_FEE = 5
@@ -312,14 +381,14 @@ function CheckoutScreen({ cart, urlPromo, onBack }: { cart: Cart; urlPromo: stri
   const discount = applied ? (dishesSum * applied.percent) / 100 : 0
   const total = dishesSum + tipSum + DELIVERY + SERVICE_FEE - discount
 
-  // Код із посилання, який гість ще не застосував, — підсвічуємо в блоці промокоду
+  // The code from the link the guest has not applied yet — highlighted in the promo block
   const available = urlPromo && !applied && promoPercent(urlPromo, urlPromo) ? urlPromo : null
 
   const apply = (raw: string) => {
     const code = raw.trim().toUpperCase()
-    if (!code) return setError('Введіть промо-код')
+    if (!code) return setError('Enter a promo code')
     const percent = promoPercent(code, urlPromo)
-    if (!percent) return setError('Такого промо-коду немає або він уже не діє')
+    if (!percent) return setError("This promo code doesn't exist or is no longer valid")
     setError('')
     setApplied({ code, percent })
     setPromoOpen(false)
@@ -331,9 +400,9 @@ function CheckoutScreen({ cart, urlPromo, onBack }: { cart: Cart; urlPromo: stri
       <div className="co">
         <div className="done">
           <div className="done-icon"><CheckIcon /></div>
-          <h2>Замовлення прийнято</h2>
-          <p>До оплати {money(total)}{applied && ` · промо-код ${applied.code}`}</p>
-          <button className="primary" onClick={onBack}>Повернутися до меню</button>
+          <h2>Order placed</h2>
+          <p>Total {money(total)}{applied && ` · promo code ${applied.code}`}</p>
+          <button className="primary" onClick={onBack}>Back to menu</button>
         </div>
       </div>
     )
@@ -342,24 +411,24 @@ function CheckoutScreen({ cart, urlPromo, onBack }: { cart: Cart; urlPromo: stri
   return (
     <div className="co">
       <header className="co-header">
-        <button className="co-back" onClick={onBack} aria-label="Назад"><BackIcon /></button>
-        <h1>Підтвердити замовлення</h1>
-        <button className="co-auth"><UserIcon /> Авторизуйтесь</button>
+        <button className="co-back" onClick={onBack} aria-label="Back"><BackIcon /></button>
+        <h1>Confirm order</h1>
+        <button className="co-auth"><UserIcon /> Log in</button>
       </header>
 
       <div className="scroll co-body">
         <div className="co-card co-row">
-          <span className="co-title">Страви</span>
+          <span className="co-title">Dishes</span>
           <span className="co-value">{money(dishesSum)}</span>
         </div>
 
         <div className="co-card">
           <div className="co-row">
-            <span className="co-title">Бажаєте залишити чайові?</span>
+            <span className="co-title">Would you like to leave a tip?</span>
             <span className="co-row-end">
               <span className="co-value">{money(tipSum)}</span>
               {tip !== null && (
-                <button className="co-x" onClick={() => setTip(null)} aria-label="Без чайових"><XCircleIcon /></button>
+                <button className="co-x" onClick={() => setTip(null)} aria-label="No tip"><XCircleIcon /></button>
               )}
             </span>
           </div>
@@ -367,13 +436,13 @@ function CheckoutScreen({ cart, urlPromo, onBack }: { cart: Cart; urlPromo: stri
             {TIP_OPTIONS.map((p) => (
               <button key={p} className={`tip${tip === p ? ' active' : ''}`} onClick={() => setTip(p)}>{p}%</button>
             ))}
-            <button className={`tip wide${tip === 'custom' ? ' active' : ''}`} onClick={() => setTip('custom')}>Ввести</button>
+            <button className={`tip wide${tip === 'custom' ? ' active' : ''}`} onClick={() => setTip('custom')}>Enter</button>
           </div>
           {tip === 'custom' && (
             <input
               className="co-input tip-input"
               inputMode="decimal"
-              placeholder="Сума чайових, ₴"
+              placeholder="Tip amount, ₴"
               value={customTip}
               onChange={(e) => setCustomTip(e.target.value)}
             />
@@ -384,21 +453,21 @@ function CheckoutScreen({ cart, urlPromo, onBack }: { cart: Cart; urlPromo: stri
           {applied ? (
             <div className="co-row">
               <span className="co-title">
-                Промо-код <span className="promo-applied-code">{applied.code}</span>
+                Promo code <span className="promo-applied-code">{applied.code}</span>
               </span>
               <span className="co-row-end">
                 <span className="co-value discount">−{money(discount)}</span>
-                <button className="co-x" onClick={() => setApplied(null)} aria-label="Прибрати промо-код"><XCircleIcon /></button>
+                <button className="co-x" onClick={() => setApplied(null)} aria-label="Remove promo code"><XCircleIcon /></button>
               </span>
             </div>
           ) : (
             <>
               {!available && (
                 <div className="co-row">
-                  <span className="co-title">Маєте промо-код?</span>
+                  <span className="co-title">Do you have a promo code?</span>
                   {!promoOpen && (
                     <button className="co-btn" onClick={() => setPromoOpen(true)}>
-                      <span className="xxx">[xxx]</span> Використати
+                      <span className="xxx">[xxx]</span> Use
                     </button>
                   )}
                 </div>
@@ -409,12 +478,12 @@ function CheckoutScreen({ cart, urlPromo, onBack }: { cart: Cart; urlPromo: stri
                   <div className="promo-available-text">
                     <TicketIcon />
                     <span>
-                      Для вас доступний промо-код
+                      Promo code available for you
                       <b>{available}</b>
                     </span>
                   </div>
                   <button className="co-btn primary-btn" onClick={() => apply(available)}>
-                    Використати
+                    Use
                   </button>
                 </div>
               )}
@@ -425,29 +494,29 @@ function CheckoutScreen({ cart, urlPromo, onBack }: { cart: Cart; urlPromo: stri
                     className={`co-input${error ? ' invalid' : ''}`}
                     value={input}
                     onChange={(e) => { setInput(e.target.value); setError('') }}
-                    placeholder="Вставте промо-код"
+                    placeholder="Paste promo code"
                     autoCapitalize="characters"
                     autoFocus
                   />
-                  <button type="submit" className="co-btn primary-btn">Застосувати</button>
+                  <button type="submit" className="co-btn primary-btn">Apply</button>
                 </form>
               )}
               {error && <div className="error">{error}</div>}
               {available && !promoOpen && (
-                <button className="link other-code" onClick={() => setPromoOpen(true)}>Ввести інший код</button>
+                <button className="link other-code" onClick={() => setPromoOpen(true)}>Enter another code</button>
               )}
             </>
           )}
         </div>
 
         <div className="co-card co-fees">
-          <div className="co-row"><span className="co-title">Прибори <span className="muted">(x1)</span></span><span className="free">Безкоштовно</span></div>
-          <div className="co-row"><span className="co-title">Доставка (до дверей)</span><span className="co-value">{money(DELIVERY)}</span></div>
-          <div className="co-row"><span className="co-title">Сервісний збір <span className="info">i</span></span><span className="co-value">{money(SERVICE_FEE)}</span></div>
+          <div className="co-row"><span className="co-title">Cutlery <span className="muted">(x1)</span></span><span className="free">Free</span></div>
+          <div className="co-row"><span className="co-title">Delivery (to the door)</span><span className="co-value">{money(DELIVERY)}</span></div>
+          <div className="co-row"><span className="co-title">Service fee <span className="info">i</span></span><span className="co-value">{money(SERVICE_FEE)}</span></div>
         </div>
 
         <div className="co-card co-row co-total">
-          <span>До оплати</span>
+          <span>Total</span>
           <span className="co-total-value">
             {applied && <s>{money(total + discount)}</s>}
             {money(total)}
@@ -459,10 +528,10 @@ function CheckoutScreen({ cart, urlPromo, onBack }: { cart: Cart; urlPromo: stri
         <label className="co-subscribe">
           <input type="checkbox" checked={subscribe} onChange={(e) => setSubscribe(e.target.checked)} />
           <span className="co-check"><CheckIcon /></span>
-          <span>Отримувати знижки, пропозиції та інші оновлення поштою, SMS. <span className="orange">Більше</span></span>
+          <span>Receive discounts, offers and other updates by email, SMS. <span className="orange">More</span></span>
         </label>
 
-        <button className="co-next" disabled={!dishesSum} onClick={() => setDone(true)}>Далі</button>
+        <button className="co-next" disabled={!dishesSum} onClick={() => setDone(true)}>Next</button>
       </div>
     </div>
   )

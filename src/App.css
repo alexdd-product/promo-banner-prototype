@@ -89,6 +89,41 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 }
 .demo-custom button { padding: 0 12px; border-radius: 10px; background: #111; color: #fff; font-size: 13px; font-weight: 600; }
 
+.demo-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.demo-toggle input { display: none; }
+.demo-toggle small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.demo-switch {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  border-radius: 12px;
+  background: #d9d9d9;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+.demo-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s;
+}
+.demo-toggle input:checked + .demo-switch { background: var(--orange); }
+.demo-toggle input:checked + .demo-switch::after { transform: translateX(16px); }
+
 @media (max-width: 760px) {
   .stage { display: block; padding: 0; }
   .demo { width: auto; border-radius: 0; box-shadow: none; }
@@ -271,6 +306,38 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
   display: grid;
   place-items: center;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.promo-bar.leaving { animation: leave 0.25s ease-in forwards; }
+@keyframes leave {
+  to { transform: translateY(16px); opacity: 0; }
+}
+
+/* ---------- «Delivery is currently unavailable» (light version of the real notice) ---------- */
+.closed-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px 12px 14px;
+  border-radius: 16px;
+  background: #fff6ea;
+  border: 1.5px dashed var(--orange);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+  animation: slide-up 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.closed-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.closed-title { color: var(--orange-dark); font-size: 16px; font-weight: 700; margin-bottom: 2px; white-space: nowrap; }
+.closed-line { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #222; white-space: nowrap; }
+.closed-line svg { flex-shrink: 0; }
+.closed-line b { color: var(--orange-dark); font-weight: 800; }
+.closed-ok {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--orange);
+  color: #fff;
+  font-weight: 700;
+  font-size: 16px;
+  flex-shrink: 0;
 }
 
 /* ---------- Чекаут «Підтвердити замовлення» ---------- */
